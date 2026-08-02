@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Note: SQLite has no native enum support in Prisma, so fields like
+// `sex`, `activityLevel`, `goal`, and `mealSlot` are plain strings.
+// Valid values are enforced in app code (see lib/nutrition.ts).
+
+model Profile {
+  id             Int      @id @default(autoincrement())
+  sex            String // "male" | "female"
+  age            Int
+  heightCm       Float
+  weightKg       Float
+  activityLevel  String // "sedentary" | "light" | "moderate" | "active" | "very_active"
+  currentGoal    String // "cut" | "bulk" | "lean_bulk"
+  updatedAt      DateTime @updatedAt
+}
+
+model Food {
+  id                 Int      @id @default(autoincrement())
+  name               String   @unique
+  servingSize        Float
+  servingUnit        String // e.g. "g", "ml", "serving"
+  caloriesPerServing Float
+  protein            Float
+  carbs              Float
+  fat                Float
+  createdAt          DateTime @default(now())
+
+  logEntries    LogEntry[]
+  mealPlanItems MealPlanItem[]
+}
+
+model LogEntry {
+  id       Int      @id @default(autoincrement())
+  date     DateTime // day this entry belongs to (time truncated to midnight)
+  mealSlot String // "breakfast" | "lunch" | "dinner" | "snack"
+  quantity Float // multiplier against the food's serving, or 1 for manual entries
+
+  foodId Int?
+  food   Food? @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  // Manual one-off entry fields, used when foodId is null
+  manualName     String?
+  manualCalories Float?
+  manualProtein  Float?
+  manualCarbs    Float?
+  manualFat      Float?
+
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+model MealPlan {
+  id              Int       @id @default(autoincrement())
+  name            String    @unique
+  goal            String // "cut" | "bulk" | "lean_bulk"
+  lastSuggestedAt DateTime?
+  createdAt       DateTime  @default(now())
+
+  items MealPlanItem[]
+}
+
+model MealPlanItem {
+  id       Int    @id @default(autoincrement())
+  mealSlot String // "breakfast" | "lunch" | "dinner" | "snack"
+  quantity Float
+
+  mealPlanId Int
+  mealPlan   MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+
+  foodId Int
+  food   Food @relation(fields: [foodId], references: [id], onDelete: Restrict)
+}
+
+model WeightLog {
+  id        Int      @id @default(autoincrement())
+  date      DateTime
+  weightKg  Float
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
